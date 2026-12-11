@@ -9,3 +9,11 @@
 .cxx
 local.properties
 /app/build
+
+
+# Firma de la release (credenciales protegidas)
+keystore.properties
+*.jks
+*.keystore
+# Configuración de Firebase propia de cada proyecto
+app/google-services.json

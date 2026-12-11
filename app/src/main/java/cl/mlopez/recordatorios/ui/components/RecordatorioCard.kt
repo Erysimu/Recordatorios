@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cl.mlopez.recordatorios.model.EstadoRecordatorio
+import cl.mlopez.recordatorios.model.EstadoSincronizacion
 import cl.mlopez.recordatorios.model.Recordatorio
 import cl.mlopez.recordatorios.ui.theme.coloresCategoria
 import cl.mlopez.recordatorios.ui.theme.coloresPrioridad
@@ -27,7 +28,7 @@ import cl.mlopez.recordatorios.ui.theme.coloresPrioridad
 @Composable
 fun RecordatorioCard(
     recordatorio: Recordatorio,
-    onClick: (Int) -> Unit,
+    onClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val completado = recordatorio.estado == EstadoRecordatorio.COMPLETADO
@@ -37,7 +38,8 @@ fun RecordatorioCard(
             .fillMaxWidth()
             .semantics {
                 contentDescription = "${recordatorio.titulo}. Categoría ${recordatorio.categoria.nombre}, " +
-                    "prioridad ${recordatorio.prioridad.etiqueta}, estado ${recordatorio.estado.etiqueta}"
+                    "prioridad ${recordatorio.prioridad.etiqueta}, estado ${recordatorio.estado.etiqueta}, " +
+                    recordatorio.sincronizacion.etiqueta
             },
     ) {
         Column(
@@ -61,11 +63,31 @@ fun RecordatorioCard(
                     color = coloresPrioridad[recordatorio.prioridad] ?: Color.Gray,
                 )
             }
-            Text(
-                text = "Estado: ${recordatorio.estado.etiqueta}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Estado: ${recordatorio.estado.etiqueta}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                EtiquetaSincronizacion(recordatorio.sincronizacion)
+            }
         }
+    }
+}
+
+/** Indica con texto (no solo con color) si el registro está pendiente o requiere reintento. */
+@Composable
+fun EtiquetaSincronizacion(
+    estado: EstadoSincronizacion,
+    modifier: Modifier = Modifier,
+    mostrarSincronizado: Boolean = false,
+) {
+    val (texto, color) = when (estado) {
+        EstadoSincronizacion.SINCRONIZADO -> "☁ Sincronizado" to Color(0xFF2E7D32)
+        EstadoSincronizacion.PENDIENTE -> "⟳ Pendiente de sincronizar" to Color(0xFFEF6C00)
+        EstadoSincronizacion.REQUIERE_INTENTO -> "⚠ Requiere nuevo intento" to Color(0xFFC62828)
+    }
+    if (estado != EstadoSincronizacion.SINCRONIZADO || mostrarSincronizado) {
+        Etiqueta(texto = texto, color = color, modifier = modifier)
     }
 }

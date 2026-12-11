@@ -33,15 +33,29 @@ enum class EstadoRecordatorio(val etiqueta: String) {
     COMPLETADO("Completado"),
 }
 
-/** Recordatorio inmutable: cualquier cambio genera una nueva instancia con copy(). */
+/** Situación del registro respecto del servicio remoto, visible para la persona usuaria. */
+enum class EstadoSincronizacion(val etiqueta: String) {
+    SINCRONIZADO("Sincronizado"),
+    PENDIENTE("Pendiente de sincronizar"),
+    REQUIERE_INTENTO("Requiere un nuevo intento"),
+}
+
+/**
+ * Modelo de dominio usado por ViewModel y pantallas. No depende de Room ni de Retrofit.
+ * El id es un UUID generado en el dispositivo: es estable y sirve como clave de idempotencia.
+ */
 data class Recordatorio(
-    val id: Int,
+    val id: String,
     val titulo: String,
     val descripcion: String? = null,
     val categoria: Categoria,
     val prioridad: Prioridad,
     val estado: EstadoRecordatorio = EstadoRecordatorio.PENDIENTE,
     val fechaLimite: LocalDate? = null,
+    val creadoEn: Long = 0L,
+    val actualizadoEn: Long = 0L,
+    val sincronizacion: EstadoSincronizacion = EstadoSincronizacion.SINCRONIZADO,
+    val mensajeSincronizacion: String? = null,
 )
 
 /** Datos que ingresa la persona usuaria antes de que el repositorio asigne un id. */
@@ -50,4 +64,5 @@ data class NuevoRecordatorio(
     val descripcion: String?,
     val categoria: Categoria,
     val prioridad: Prioridad,
+    val estado: EstadoRecordatorio = EstadoRecordatorio.PENDIENTE,
 )

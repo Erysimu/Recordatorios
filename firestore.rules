@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Cada usuario solo puede leer y escribir sus propios recordatorios.
+    match /users/{userId}/reminders/{reminderId} {
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.ownerUid == userId
+        && request.resource.data.id == reminderId
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 4
+        && request.resource.data.title.size() <= 120;
+    }
+
+    // Todo lo demás queda denegado.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

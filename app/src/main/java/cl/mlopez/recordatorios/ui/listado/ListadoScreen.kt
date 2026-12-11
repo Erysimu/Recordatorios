@@ -4,59 +4,56 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import cl.mlopez.recordatorios.data.ModoSimulacion
 import cl.mlopez.recordatorios.model.EstadoRecordatorio
+import cl.mlopez.recordatorios.model.EstadoSync
 import cl.mlopez.recordatorios.model.Prioridad
 import cl.mlopez.recordatorios.model.Recordatorio
 import cl.mlopez.recordatorios.model.filtrarPorEstado
 import cl.mlopez.recordatorios.model.filtrarPorPrioridad
+import cl.mlopez.recordatorios.ui.components.BarraSincronizacion
 import cl.mlopez.recordatorios.ui.components.EstadoPantalla
 import cl.mlopez.recordatorios.ui.components.RecordatorioCard
 import cl.mlopez.recordatorios.ui.components.TipoEstado
 
-/** Ruta: conecta el ViewModel con la pantalla. La pantalla no conoce al ViewModel. */
 @Composable
 fun ListadoRoute(
     viewModel: ListadoViewModel,
     onCrearRecordatorio: () -> Unit,
-    onRecordatorioClick: (Int) -> Unit,
+    onRecordatorioClick: (String) -> Unit,
+    onAbrirAjustes: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val modo by viewModel.modoSimulacion.collectAsStateWithLifecycle()
+    val estadoSync by viewModel.estadoSincronizacion.collectAsStateWithLifecycle()
+    val pendientes by viewModel.pendientes.collectAsStateWithLifecycle()
     ListadoScreen(
         uiState = uiState,
-        modoSimulacion = modo,
+        estadoSync = estadoSync,
+        pendientes = pendientes,
         onCrearRecordatorio = onCrearRecordatorio,
         onRecordatorioClick = onRecordatorioClick,
-        onReintentar = viewModel::cargarRecordatorios,
-        onModoSimulacion = viewModel::cambiarModoSimulacion,
+        onReintentar = viewModel::reintentarLectura,
+        onSincronizar = viewModel::sincronizarAhora,
+        onAbrirAjustes = onAbrirAjustes,
     )
 }
 
@@ -64,36 +61,26 @@ fun ListadoRoute(
 @Composable
 fun ListadoScreen(
     uiState: ListadoUiState,
-    modoSimulacion: ModoSimulacion,
+    estadoSync: EstadoSync,
+    pendientes: Int,
     onCrearRecordatorio: () -> Unit,
-    onRecordatorioClick: (Int) -> Unit,
+    onRecordatorioClick: (String) -> Unit,
     onReintentar: () -> Unit,
-    onModoSimulacion: (ModoSimulacion) -> Unit,
+    onSincronizar: () -> Unit,
+    onAbrirAjustes: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var menuAbierto by remember { mutableStateOf(false) }
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
                 title = { Text("Mis recordatorios") },
                 actions = {
-                    IconButton(onClick = { menuAbierto = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "Simular estados")
+                    IconButton(onClick = onSincronizar) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Sincronizar ahora")
                     }
-                    DropdownMenu(expanded = menuAbierto, onDismissRequest = { menuAbierto = false }) {
-                        ModoSimulacion.entries.forEach { modo ->
-                            DropdownMenuItem(
-                                text = { Text(modo.etiqueta) },
-                                leadingIcon = {
-                                    if (modo == modoSimulacion) Icon(Icons.Default.Check, contentDescription = "Seleccionado")
-                                },
-                                onClick = {
-                                    menuAbierto = false
-                                    onModoSimulacion(modo)
-                                },
-                            )
-                        }
+                    IconButton(onClick = onAbrirAjustes) {
+                        Icon(Icons.Default.Settings, contentDescription = "Ajustes")
                     }
                 },
             )
@@ -105,16 +92,7 @@ fun ListadoScreen(
         },
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            if (modoSimulacion != ModoSimulacion.NORMAL) {
-                Surface(color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "Simulación: ${modoSimulacion.etiqueta}",
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                    )
-                }
-            }
-            // when exhaustivo: solo se muestra un estado a la vez.
+            BarraSincronizacion(estado = estadoSync, pendientes = pendientes)
             when (uiState) {
                 ListadoUiState.Cargando -> EstadoPantalla(
                     tipo = TipoEstado.CARGA,
@@ -122,7 +100,7 @@ fun ListadoScreen(
                 )
                 ListadoUiState.Vacio -> EstadoPantalla(
                     tipo = TipoEstado.VACIO,
-                    mensaje = "Todavía no tienes recordatorios.",
+                    mensaje = "Todavía no tienes recordatorios (o están ocultos por tus ajustes).",
                     textoAccion = "Crear recordatorio",
                     onAccion = onCrearRecordatorio,
                 )
@@ -144,7 +122,7 @@ fun ListadoScreen(
 @Composable
 private fun ListaRecordatorios(
     recordatorios: List<Recordatorio>,
-    onRecordatorioClick: (Int) -> Unit,
+    onRecordatorioClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val pendientes = recordatorios.filtrarPorEstado(EstadoRecordatorio.PENDIENTE).size

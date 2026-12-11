@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cl.mlopez.recordatorios.model.Categoria
+import cl.mlopez.recordatorios.model.EstadoRecordatorio
 import cl.mlopez.recordatorios.model.Prioridad
 import cl.mlopez.recordatorios.model.ValidadorRecordatorio
 import cl.mlopez.recordatorios.ui.components.CampoTexto
@@ -67,14 +68,14 @@ fun FormularioScreen(
     onCancelar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val mostrarErrores = uiState.formularioTocado
-    val habilitado = !uiState.enviando
+    val mostrarErrores = uiState.formularioTocado || uiState.esEdicion
+    val habilitado = !uiState.enviando && !uiState.cargando
 
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Nuevo recordatorio") },
+                title = { Text(if (uiState.esEdicion) "Editar recordatorio" else "Nuevo recordatorio") },
                 navigationIcon = {
                     IconButton(onClick = onCancelar) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Cancelar y volver")
@@ -128,6 +129,20 @@ fun FormularioScreen(
                 habilitado = habilitado,
             )
 
+            if (uiState.esEdicion) {
+                SelectorOpciones(
+                    titulo = "Estado",
+                    opciones = EstadoRecordatorio.entries.toList(),
+                    seleccionada = uiState.estado,
+                    textoOpcion = { it.etiqueta },
+                    onSeleccion = { onEvento(FormularioEvento.EstadoSeleccionado(it)) },
+                    habilitado = habilitado,
+                )
+            }
+            if (uiState.noEncontrado) {
+                ErrorGuardado(mensaje = "El recordatorio ya no existe.", onReintentar = onCancelar, textoAccion = "Volver")
+            }
+
             val envio = uiState.envio
             if (envio is EstadoEnvio.Error) {
                 ErrorGuardado(mensaje = envio.mensaje, onReintentar = onGuardar)
@@ -158,6 +173,7 @@ private fun ErrorGuardado(
     mensaje: String,
     onReintentar: () -> Unit,
     modifier: Modifier = Modifier,
+    textoAccion: String = "Reintentar",
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -172,7 +188,7 @@ private fun ErrorGuardado(
                 color = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onReintentar) { Text("Reintentar") }
+            TextButton(onClick = onReintentar) { Text(textoAccion) }
         }
     }
 }
